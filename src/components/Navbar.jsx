@@ -1,4 +1,11 @@
-function Navbar({ setActiveTab }) {
+const NAV_ITEMS = [
+  { id: 'drivers', href: '#drivers', label: 'Driver Standings' },
+  { id: 'constructors', href: '#constructors', label: 'Constructor Standings' },
+  { id: 'next-race', href: '#next-race', label: 'Next Race' },
+  { id: 'schedule', href: '#schedule', label: 'Schedule' },
+];
+
+function Navbar({ activeTab, setActiveTab }) {
   const handleClick = (e, tab) => {
     e.preventDefault();
     setActiveTab(tab);
@@ -7,15 +14,23 @@ function Navbar({ setActiveTab }) {
   return (
     <header>
       <h1>STATISTIQUES F1</h1>
-      <a href="#drivers" id="nav-drivers" onClick={(e) => handleClick(e, 'drivers')}>
-        Driver Standings
-      </a>
-      <a href="#constructors" id="nav-constructors" onClick={(e) => handleClick(e, 'constructors')}>
-        Constructor Standings
-      </a>
-      <a href="#next-race" id="nav-next-race" onClick={(e) => handleClick(e, 'next-race')}>
-        Next Race
-      </a>
+      <nav aria-label="Primary navigation">
+        {NAV_ITEMS.map((item) => {
+          const isCurrent = activeTab === item.id;
+          return (
+            <a
+              key={item.id}
+              href={item.href}
+              id={`nav-${item.id}`}
+              className={isCurrent ? 'active' : undefined}
+              aria-current={isCurrent ? 'page' : undefined}
+              onClick={(e) => handleClick(e, item.id)}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
     </header>
   );
 }

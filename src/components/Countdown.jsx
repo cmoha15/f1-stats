@@ -1,45 +1,52 @@
 import { useState, useEffect } from 'react';
 
-function Countdown({ isActive }) {
-  const [raceName, setRaceName] = useState('');
-  const [timeLeft, setTimeLeft] = useState('');
+function getRaceTimestamp(race) {
+  if (!race?.date) return NaN;
+  const iso = race.time ? `${race.date}T${race.time}` : `${race.date}T00:00:00Z`;
+  return new Date(iso).getTime();
+}
+
+function formatCountdown(targetMs, nowMs) {
+  if (Number.isNaN(targetMs)) return 'TBA';
+  const distance = targetMs - nowMs;
+  if (distance < 0) return 'RACE STARTED!';
+
+  const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+  return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+}
+
+function Countdown({ isActive, races = [], completedRound = 0 }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  const nextRace =
+    races.find((race) => Number(race.round) > Number(completedRound)) || null;
+  const targetMs = getRaceTimestamp(nextRace);
 
   useEffect(() => {
-    let timer;
+    if (!nextRace || Number.isNaN(targetMs)) return;
 
-    fetch('https://api.jolpi.ca/ergast/f1/current/next.json')
-      .then((res) => res.json())
-      .then((data) => {
-        const nextRace = data.MRData.RaceTable.Races[0];
-        if (!nextRace) return;
-
-        setRaceName(nextRace.raceName);
-        const countDownDate = new Date(`${nextRace.date}T${nextRace.time}`).getTime();
-
-        const updateTimer = () => {
-          const distance = countDownDate - new Date().getTime();
-
-          if (distance < 0) {
-            clearInterval(timer);
-            setTimeLeft('RACE STARTED!');
-            return;
-          }
-
-          const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-          const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-          const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-          const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-          setTimeLeft(`${days}d ${hours}h ${minutes}m ${seconds}s`);
-        };
-
-        updateTimer();
-        timer = setInterval(updateTimer, 1000);
-      })
-      .catch((error) => console.error('Error fetching next race:', error));
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [nextRace, targetMs]);
+
+  const raceName = nextRace
+    ? nextRace.raceName
+    : races.length > 0
+      ? 'Season Completed'
+      : 'No Upcoming Race';
+
+  const timeLeft = nextRace
+    ? formatCountdown(targetMs, now)
+    : races.length > 0
+      ? 'All races finished'
+      : '—';
 
   return (
     <section id="next-race" className={isActive ? 'active' : ''}>
