@@ -2,8 +2,7 @@
 
 A responsive web application built to track Formula 1 standings, race schedules, and display a countdown timer for the upcoming Grand Prix.
 
-## 🔗 Live Demo
-[Click here to view the live application](https://cmoha15.github.io/f1-stats/)
+
 
 ## ⚠️ Important Note on Data Updates
 Please note that this application uses the Jolpi Ergast API, which does not provide live real-time data during a race. Standings and race results are typically updated 24 hours (one full day) after the conclusion of a Grand Prix.
