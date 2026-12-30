@@ -1,15 +1,25 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar';
 import Standings from './components/Standings';
 import Countdown from './components/Countdown';
 import Schedule from './components/Schedule';
 import F1Loader from './components/F1Loader';
 import { isChampionshipClinched } from './championship';
-import './App.css';
 
 const CACHE_KEY = 'f1_data_cache';
 const CACHE_DURATION = 10 * 60 * 1000;
+const THEME_KEY = 'f1_theme';
 let pendingRequest = null;
+
+function getInitialTheme() {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === 'dark' || stored === 'light') return stored;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch {
+    return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+  }
+}
 
 async function fetchJson(url) {
   const res = await fetch(url);
@@ -47,14 +57,14 @@ async function loadF1Data() {
         fetchJson('https://api.jolpi.ca/ergast/f1/current.json'),
       ]);
 
-      const driverList = driversData.MRData.StandingsTable.StandingsLists[0];
-      const constructorList = constructorsData.MRData.StandingsTable.StandingsLists[0];
+      const driverList = driversData?.MRData?.StandingsTable?.StandingsLists?.[0];
+      const constructorList = constructorsData?.MRData?.StandingsTable?.StandingsLists?.[0];
 
       const data = {
         drivers: driverList?.DriverStandings || [],
         constructors: constructorList?.ConstructorStandings || [],
         completedRound: Number(driverList?.round || 0),
-        races: scheduleData.MRData.RaceTable.Races || [],
+        races: scheduleData?.MRData?.RaceTable?.Races || [],
       };
 
       try {
@@ -74,12 +84,28 @@ async function loadF1Data() {
 function App() {
   const [isLoaderDone, setIsLoaderDone] = useState(false);
   const [isDataReady, setIsDataReady] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('drivers');
+  const [theme, setTheme] = useState(getInitialTheme);
   const [drivers, setDrivers] = useState([]);
   const [constructors, setConstructors] = useState([]);
   const [races, setRaces] = useState([]);
   const [completedRound, setCompletedRound] = useState(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors when localStorage is unavailable.
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const handleLoaderComplete = useCallback(() => {
     setIsLoaderDone(true);
@@ -94,20 +120,30 @@ function App() {
   }, []);
 
   const handleRetry = useCallback(() => {
+    if (isRetrying) return;
+    setIsRetrying(true);
     setError(null);
-    setIsDataReady(false);
+
     loadF1Data()
-      .then(applyData)
+      .then((data) => {
+        if (isMountedRef.current) applyData(data);
+      })
       .catch((err) => {
         console.error('Error fetching F1 data:', err);
-        setError('Unable to load F1 data right now. Please try again.');
+        if (isMountedRef.current) {
+          setError('Unable to load F1 data right now. Please try again.');
+        }
       })
       .finally(() => {
-        setIsDataReady(true);
+        if (isMountedRef.current) {
+          setIsRetrying(false);
+          setIsDataReady(true);
+        }
       });
-  }, [applyData]);
+  }, [applyData, isRetrying]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     let isCancelled = false;
 
     loadF1Data()
@@ -126,6 +162,7 @@ function App() {
 
     return () => {
       isCancelled = true;
+      isMountedRef.current = false;
     };
   }, [applyData]);
 
@@ -138,37 +175,52 @@ function App() {
 
   return (
     <>
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
-      {error && (
-        <div className="error-banner" role="alert">
-          <span>{error}</span>
-          <button type="button" className="retry-button" onClick={handleRetry}>
-            Retry
-          </button>
-        </div>
-      )}
-      <Standings
-        type="drivers"
-        data={drivers}
-        isActive={activeTab === 'drivers'}
-        isClinched={isDriverClinched}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
-      <Standings
-        type="constructors"
-        data={constructors}
-        isActive={activeTab === 'constructors'}
-        isClinched={isConstructorClinched}
-      />
-      <Countdown
-        isActive={activeTab === 'next-race'}
-        races={races}
-        completedRound={completedRound}
-      />
-      <Schedule
-        races={races}
-        completedRound={completedRound}
-        isActive={activeTab === 'schedule'}
-      />
+      <main>
+        {error && (
+          <div
+            role="alert"
+            className="mx-auto mt-6 flex w-[95%] max-w-[800px] flex-wrap items-center justify-between gap-4 rounded-lg border border-[#fecaca] border-l-[5px] border-l-[#e10600] bg-[#fef2f2] px-5 py-3.5 text-sm font-semibold text-[#991b1b] sm:flex-nowrap dark:border-[#7f1d1d] dark:border-l-[#e10600] dark:bg-[#2a1215] dark:text-[#fca5a5]"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={handleRetry}
+              disabled={isRetrying}
+              className="cursor-pointer whitespace-nowrap rounded-md bg-[#e10600] px-4 py-2 text-[13px] font-bold text-white transition-colors duration-200 hover:bg-[#b80500] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e10600] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isRetrying ? 'Retrying...' : 'Retry'}
+            </button>
+          </div>
+        )}
+        <Standings
+          type="drivers"
+          data={drivers}
+          isActive={activeTab === 'drivers'}
+          isClinched={isDriverClinched}
+        />
+        <Standings
+          type="constructors"
+          data={constructors}
+          isActive={activeTab === 'constructors'}
+          isClinched={isConstructorClinched}
+        />
+        <Countdown
+          isActive={activeTab === 'next-race'}
+          races={races}
+          completedRound={completedRound}
+        />
+        <Schedule
+          races={races}
+          completedRound={completedRound}
+          isActive={activeTab === 'schedule'}
+        />
+      </main>
     </>
   );
 }
