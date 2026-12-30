@@ -21,19 +21,21 @@ Please note that this application uses the Jolpi Ergast API, which does not prov
 - Jolpi Ergast F1 API
 
 ## 🚀 How to Run Locally
+
 1. Clone the repository:
    ```bash
    git clone https://github.com/cmoha15/f1-stats.git
    cd f1-stats
+   ```
 
-2. Option A — Run with Docker (Recommended):
+2. **Option A — Run with Docker (Recommended):**
+   ```bash
+   docker compose up --build
+   ```
+   *(For subsequent runs, simply use `docker compose up`)*
 
-    docker compose up --build
-
-  (For subsequent runs, simply use docker compose up)
-
-3. Option B — Run without Docker:
-
-  npm install
-
-  npm run dev
+3. **Option B — Run without Docker:**
+   ```bash
+   npm install
+   npm run dev
+   ```
